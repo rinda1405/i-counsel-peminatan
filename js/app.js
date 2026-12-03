@@ -735,6 +735,9 @@
     const cMismatch = scoped.filter(
       (s) => s.aspirasi.konteks_ortu === "Perlu Penyelarasan Ortu"
     );
+    const cPressure = scoped.filter(
+      (s) => s.aspirasi.konteks_ortu === "Tekanan Keluarga"
+    );
     const cSupport = scoped.filter(
       (s) => s.aspirasi.konteks_ortu === "Ortu Mendukung"
     );
@@ -745,7 +748,7 @@
       (s) => !s.aspirasi.konteks_ortu || s.aspirasi.konteks_ortu === "Belum Tercatat"
     );
 
-    const mappedTotal = cMismatch.length + cSupport.length + cFree.length;
+    const mappedTotal = cMismatch.length + cPressure.length + cSupport.length + cFree.length;
 
     const capEl = document.getElementById("parentMappedCaption");
     if (capEl) {
@@ -762,6 +765,16 @@
         fillCls: "",
         baseMax: Math.max(1, mappedTotal),
         tip: "Pilihan jurusan siswi tercatat bertentangan dengan harapan orang tua sehingga memerlukan jembatan komunikasi kolaboratif. Klik untuk menyaring di Student Matrix.",
+      },
+      {
+        key: "Tekanan Keluarga",
+        label: "Tekanan Keluarga",
+        count: cPressure.length,
+        color: "#F6D110",
+        swatchStyle: "background:#F6D110;border:1px solid #1A1A1A;",
+        fillCls: "fill-bordered",
+        baseMax: Math.max(1, mappedTotal),
+        tip: "Pilihan searah dengan harapan orang tua, namun siswi merasa tertekan atau belum nyaman sepenuhnya. Klik untuk menyaring di Student Matrix.",
       },
       {
         key: "Ortu Mendukung",
@@ -821,25 +834,33 @@
     const summaryEl = document.getElementById("parentMismatchSummaryText");
     const chipsEl = document.getElementById("parentMismatchChips");
     if (summaryEl && chipsEl) {
-      if (cMismatch.length === 0) {
+      if (cMismatch.length === 0 && cPressure.length === 0) {
         summaryEl.textContent =
-          "Pada cakupan kelas ini belum tercatat pilihan siswi yang bertentangan dengan harapan orang tua.";
+          "Pada cakupan kelas ini belum tercatat pilihan siswi yang bertentangan atau tertekan harapan orang tua.";
         chipsEl.innerHTML = "";
       } else {
-        summaryEl.textContent = `Terdapat ${cMismatch.length} siswi yang pilihannya tercatat bertentangan dengan harapan orang tua sehingga memerlukan dialog bersama BK, siswi, dan orang tua:`;
-        chipsEl.innerHTML = cMismatch
-          .map((s) => {
-            const shortTip = `Minat AMPA: ${s.minat.arah} · Pilihan Siswi: ${s.aspirasi.pilihan_siswi || s.aspirasi.arah}. ${(s.ringkasan_konseling && s.ringkasan_konseling.fokus_diskusi) || ""}`;
-            return `
+        const parts = [];
+        if (cMismatch.length) {
+          parts.push(`${cMismatch.length} siswi bertentangan arah dengan harapan orang tua`);
+        }
+        if (cPressure.length) {
+          parts.push(`${cPressure.length} siswi searah namun merasa tekanan keluarga`);
+        }
+        summaryEl.textContent = `Terdapat ${parts.join(" serta ")} sehingga memerlukan dialog bersama BK, siswi, dan orang tua:`;
+        const renderChip = (s, tagNote = "") => {
+          const shortTip = `${tagNote ? tagNote + " · " : ""}Minat AMPA: ${s.minat.arah} · Pilihan Siswi: ${s.aspirasi.pilihan_siswi || s.aspirasi.arah}. ${(s.ringkasan_konseling && s.ringkasan_konseling.fokus_diskusi) || ""}`;
+          return `
               <button type="button" class="parent-stu-chip"
                 data-open-student="${esc(s.id)}"
                 data-tip-title="${esc(s.nama)} (${esc(s.kelas)})"
                 data-tip-body="${esc(shortTip)}">
                 <span>${esc(s.nama)}</span>
-                <span style="color:#6B7280;font-weight:600;">${esc(s.kelas)}</span>
+                <span style="color:#6B7280;font-weight:600;">${esc(s.kelas)}${tagNote ? " · " + esc(tagNote) : ""}</span>
               </button>`;
-          })
-          .join("");
+        };
+        chipsEl.innerHTML =
+          cMismatch.map((s) => renderChip(s)).join("") +
+          cPressure.map((s) => renderChip(s, "Tekanan")).join("");
       }
     }
   }
@@ -1456,6 +1477,7 @@
       pola = "ketidaksesuaian";
     } else if (
       mb.status === "arah" ||
+      ortu === "Tekanan Keluarga" ||
       minat === "Seimbang" ||
       asp === "Lintas / Ragu" ||
       asp === "Belum Terpetakan"
